@@ -450,6 +450,8 @@ CONTRACTS: dict[str, Contract] = {
             "guardar los informes de los subagentes en harness/progress/<agente>-<FEATURE-ID>.md",
             "ejecutar ./init.sh y devolver el veredicto estructurado",
             "rechazar el cierre de una feature si la puerta no pasa o si no hay evidencia",
+            "validar el grafo de dependencias del backlog: detectar referencias rotas, ciclos, "
+            "bloqueos innecesarios y features huérfanas",
         ),
         cannot=(
             "decidir QUÉ feature toca ni cómo implementarla → eso lo razonan los agentes "

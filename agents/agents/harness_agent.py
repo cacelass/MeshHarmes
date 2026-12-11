@@ -105,6 +105,7 @@ class HarnessAgent(BaseAgent):
         "arnes", "arnés", "harness", "backlog",
         "tarea pendiente", "siguiente tarea", "progreso", "progress",
         "criterios de aceptacion", "criterios de aceptación", "puerta", "gate",
+        "validar grafo", "grafico dependencias", "referencias rotas",
     ]
 
     def actions(self) -> dict:
@@ -117,6 +118,7 @@ class HarnessAgent(BaseAgent):
             "record": self.record,
             "gate": self.gate,
             "add": self.add,
+            "validate_graph": self.validate_graph,
         }
 
     # -- rutas ---------------------------------------------------------------
@@ -172,7 +174,6 @@ class HarnessAgent(BaseAgent):
                 return feat
         return None
 
-    @staticmethod
     @staticmethod
     def _peso_dependientes(doc: dict) -> dict[str, int]:
         """Cuántas features dependen (transitivamente) de cada una."""
@@ -984,4 +985,125 @@ class HarnessAgent(BaseAgent):
             success=True, agent=self.name, action="add",
             message=f"{id} añadida al backlog ({len(feature['acceptance_criteria'])} criterios).",
             data=feature,
+        )
+
+    def validate_graph(self) -> AgentResult:
+        """
+        Valida el grafo de dependencias del backlog.
+
+        Detecta:
+        - Referencias rotas (depends_on que apuntan a features que no existen)
+        - Ciclos en las dependencias
+        - Features innecesariamente bloqueadas (todas las deps en done pero status != done/in_progress)
+        - Features huérfanas (sin dependencias, sin ser SCOPE o DESIGN)
+
+        Retorna un informe con los problemas encontrados.
+        """
+        doc, error = self._load()
+        if doc is None:
+            return self._fail("validate_graph", error)
+
+        features = {f.get("id"): f for f in doc["features"] if isinstance(f, dict) and f.get("id")}
+        all_ids = set(features.keys())
+
+        problems: list[dict] = []
+
+        # 1. Referencias rotas
+        for fid, feat in features.items():
+            for dep in feat.get("depends_on", []) or []:
+                if dep not in all_ids:
+                    problems.append({
+                        "type": "referencia_rota",
+                        "feature": fid,
+                        "detail": f"depends_on apunta a '{dep}' que no existe",
+                    })
+
+        # 2. Ciclos (DFS)
+        dependencias: dict[str, list[str]] = {}
+        for fid, feat in features.items():
+            dependencias[fid] = [
+                d for d in (feat.get("depends_on", []) or []) if d in all_ids
+            ]
+
+        def _detect_ciclo(inicio: str) -> list[str] | None:
+            visitado: set[str] = set()
+            pila: list[str] = [inicio]
+            padre: dict[str, str | None] = {}
+            while pila:
+                actual = pila.pop()
+                if actual in visitado:
+                    continue
+                visitado.add(actual)
+                for vecino in dependencias.get(actual, []):
+                    if vecino in visitado:
+                        if vecino != padre.get(actual):
+                            # ciclo encontrado, reconstruir
+                            camino = [vecino, actual]
+                            cursor = actual
+                            while cursor != vecino and cursor in padre:
+                                cursor = padre[cursor]
+                                camino.append(cursor)
+                            if cursor == vecino:
+                                camino.append(vecino)
+                            return list(reversed(camino))
+                    padre[vecino] = actual
+                    pila.append(vecino)
+            return None
+
+        ciclos: list[list[str]] = []
+        vistos_ciclo: set[frozenset] = set()
+        for fid in features:
+            ciclo = _detect_ciclo(fid)
+            if ciclo:
+                clave = frozenset(ciclo)
+                if clave not in vistos_ciclo:
+                    vistos_ciclo.add(clave)
+                    ciclos.append(ciclo)
+                    problems.append({
+                        "type": "ciclo",
+                        "feature": " → ".join(ciclo),
+                        "detail": f"Ciclo detectado: {' → '.join(ciclo)}",
+                    })
+
+        # 3. Features innecesariamente bloqueadas
+        done = {fid for fid, f in features.items() if f.get("status") == "done"}
+        active = {fid for fid, f in features.items() if f.get("status") in ("in_progress", "blocked")}
+        for fid, feat in features.items():
+            deps = set(feat.get("depends_on", []) or [])
+            if deps and deps.issubset(done) and fid not in active:
+                problems.append({
+                    "type": "bloqueo_inecesario",
+                    "feature": fid,
+                    "detail": f"Todos sus {len(deps)} dependencias están en done pero está '{feat.get('status')}'",
+                })
+
+        # 4. Features huérfanas (sin depends_on y no son SCOPE/DESIGN)
+        for fid, feat in features.items():
+            if not feat.get("depends_on") and fid not in ("SCOPE-001", "DESIGN-001", "QA-001"):
+                if feat.get("status") in ("pending", "blocked"):
+                    problems.append({
+                        "type": "huérfana",
+                        "feature": fid,
+                        "detail": f"'{feat.get('title', '')}' no depende de nada y no es SCOPE/DESIGN/QA",
+                    })
+
+        if not problems:
+            return AgentResult(
+                success=True, agent=self.name, action="validate_graph",
+                message="Grafo de dependencias sin problemas.",
+                data={"problems": [], "total_features": len(features)},
+            )
+
+        return AgentResult(
+            success=True, agent=self.name, action="validate_graph",
+            message=f"{len(problems)} problema(s) en el grafo de dependencias.",
+            data={
+                "total_features": len(features),
+                "total_problems": len(problems),
+                "problems": problems,
+                "por_tipo": {
+                    p["type"]: sum(1 for x in problems if x["type"] == p["type"])
+                    for p in problems
+                },
+            },
         )
