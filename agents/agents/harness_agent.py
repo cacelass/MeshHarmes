@@ -981,10 +981,21 @@ class HarnessAgent(BaseAgent):
 
         doc["features"].append(feature)
         self._save(doc)
+
+        # Validar grafo tras añadir: detectar ciclos y referencias rotas
+        graph_result = self.validate_graph()
+        warnings: list[str] = []
+        if isinstance(graph_result.data, dict):
+            for p in graph_result.data.get("problems", []):
+                if p["type"] in ("ciclo", "referencia_rota"):
+                    warnings.append(f"{p['detail']}")
+
+        msg = f"{id} añadida al backlog ({len(feature['acceptance_criteria'])} criterios)."
         return AgentResult(
             success=True, agent=self.name, action="add",
-            message=f"{id} añadida al backlog ({len(feature['acceptance_criteria'])} criterios).",
+            message=msg,
             data=feature,
+            warnings=warnings if warnings else [],
         )
 
     def validate_graph(self) -> AgentResult:

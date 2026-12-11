@@ -16,11 +16,12 @@ sigue estos pasos **en orden**, antes de escribir una sola línea de código.
 1. ./init.sh                    ¿el entorno está sano?   si no → PARA
 2. harness/progress/current.md          ¿hay trabajo a medias?   si sí → retómalo
 3. harness/featureslist.json            primera feature pendiente con deps en done
-4. marcar in_progress           en harness/featureslist.json + rellenar current.md
-5. delegar                      explorer → implementer → reviewer
-6. verificar                    ./init.sh en verde + criterios uno a uno
-7. done                         harness/featureslist.json + resumen en history.md
-8. commit_feature (OBLIGATORIO) README + versión al día + commit + push; documenta el commit en RAG (make index-rag) y cualquier descubrimiento en vault/progress. No se cierra el ciclo sin commit.
+4. verifica conflicto (RAG/ontología)   check_conflict antes de abrir
+5. marcar in_progress           en harness/featureslist.json + rellenar current.md
+6. delegar                      explorer → implementer → reviewer
+7. verificar                    ./init.sh en verde + criterios uno a uno
+8. done                         harness/featureslist.json + resumen en history.md
+9. commit_feature (OBLIGATORIO) README + versión al día + commit + push; documenta el commit en RAG (make index-rag) y cualquier descubrimiento en vault/progress. No se cierra el ciclo sin commit.
 ```
 
 ## Arranque en frío

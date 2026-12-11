@@ -21,27 +21,31 @@ uv run python -m agents --json run harness gate
 # 2. ¿Qué toca? (retoma lo abierto, o la primera pendiente con deps en done)
 uv run python -m agents --json run harness next
 
-# 3. Abre la feature: la marca in_progress y vuelca sus criterios en current.md
+# 3. Verifica conflicto con la ontología (RAG). Si hay solapamiento semántico alto,
+#    revisa los fragmentos conflictivos antes de escribir.
+uv run python -m agents --json run rag check_conflict --query "<descripción de la feature en curso>"
+
+# 4. Abre la feature: la marca in_progress y vuelca sus criterios en current.md
 uv run python -m agents --json run harness start --id <FEATURE-ID>
 
-# 4. Delegar → ver tabla abajo
+# 5. Delegar → ver tabla abajo
 
-# 5. Cerrar. RECHAZA si init.sh no pasa o si no le das evidencia real.
+# 6. Cerrar. RECHAZA si init.sh no pasa o si no le das evidencia real.
 uv run python -m agents --json run harness finish --id <FEATURE-ID> \
   --evidence "<salida literal de make test / init.sh>" \
   --changes "<rutas tocadas>" --decisions "<lo no obvio>"
 
-# 6. Cierre: README + versión + commit + push (OBLIGATORIO). No se cierra sin commit.
-#   6a. Propón primero (dry-run) y espera OK.
+# 7. Cierre: README + versión + commit + push (OBLIGATORIO). No se cierra sin commit.
+#   7a. Propón primero (dry-run) y espera OK.
 uv run python -m agents --json run git commit_feature --id <FEATURE-ID> --title "<título>" \
   --dry-run true
-#   6b. Commit real con --yes tras la confirmación.
+#   7b. Commit real con --yes tras la confirmación.
 uv run python -m agents --json run git commit_feature --id <FEATURE-ID> --title "<título>" --yes
-#   6c. Documenta el commit en el RAG brain.
+#   7c. Documenta el commit en el RAG brain.
 make index-rag
-#   6d. Si se descubrió algo (bug, decisión, riesgo), escríbelo en vault/06_OBSERVACIONES/
+#   7d. Si se descubrió algo (bug, decisión, riesgo), escríbelo en vault/06_OBSERVACIONES/
 #       o en el vault correspondiente ANTES de commitear.
-#   6e. Push explícito del usuario: git push
+#   7e. Push explícito del usuario: git push
 ```
 
 Si algo se atasca: `run harness block --id <ID> --reason "<motivo>"`.
@@ -109,8 +113,15 @@ uv run python -m agents --json run rag search --query "<descripción de la featu
 - Tras cerrar la feature, `make index-rag` para que la nueva decisión entre
   en el índice y las siguientes sesiones puedan consultarla.
 
+### Ontología: verifica_conflicto antes de escribir
+
+El RAG funciona como capa de ontología: antes de abrir una feature, el líder
+ejecuta `rag check_conflict --query "<descripción>"` para detectar si ya existe
+una decisión similar indexada. Si hay solapamiento semántico alto (≥0.5),
+devuelve los fragmentos conflictivos — revisa antes de escribir.
+
 Esto es la mejora sobre el ciclo original: el líder ya no parte de cero en
-cada feature; consulta primero.
+cada feature; consulta primero, verifica conflictos, y solo después implementa.
 
 ## A quién lanzas
 
