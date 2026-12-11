@@ -116,7 +116,9 @@ class RagAgent(BaseAgent):
                 False, self.name, "check_conflict",
                 "chromadb no está instalado. Ejecuta: uv sync --extra rag",
             )
-        conflicts = RagTool.check_conflict(self.ctx.root, query, min_score=min_score)
+        conflicts = RagTool.check_conflict(
+            self.ctx.root, query, min_score=min_score, max_results=max_results,
+        )
         if not conflicts:
             return AgentResult(
                 True, self.name, "check_conflict",

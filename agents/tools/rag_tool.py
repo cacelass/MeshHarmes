@@ -978,8 +978,13 @@ class RagTool:
             r["context_lines"] = [trozos[desde]["line"], trozos[hasta - 1]["line"]]
 
     @staticmethod
-    @staticmethod
-    def check_conflict(root: Path, query: str, *, min_score: float = 0.5) -> list[dict]:
+    def check_conflict(
+        root: Path,
+        query: str,
+        *,
+        min_score: float = 0.5,
+        max_results: int = 5,
+    ) -> list[dict]:
         """
         Verifica si una decisión va en conflicto con lo que ya existe en el índice.
 
@@ -995,7 +1000,7 @@ class RagTool:
             query,
             include_metadata=True,
             include_distances=True,
-            n_results=5,
+            n_results=max_results,
         )
         conflicts = []
         if results["ids"] and results["distances"]:
