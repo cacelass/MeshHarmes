@@ -199,7 +199,8 @@ CONTRACTS: dict[str, Contract] = {
     "rag": Contract(
         role="RAG local: indexa código, prompts, docs, vault, la memoria del arnés y URLs "
              "externas; busca en lenguaje natural fundiendo similitud vectorial (ChromaDB) "
-             "con BM25 léxico.",
+             "con BM25 léxico. Funciona como ontología del arnés: verifica si una decisión "
+             "propuesta entra en conflicto con lo ya indexado.",
         can=(
             "indexar el proyecto (código de todos los módulos, prompts, docs, "
             "vault, README, CHANGELOG, harness/progress/ y harness/featureslist.json) en ChromaDB",
@@ -207,6 +208,7 @@ CONTRACTS: dict[str, Contract] = {
             "indexar URLs externas (documentación de librerías, tutoriales)",
             "buscar en el índice con consultas en lenguaje natural",
             "devolver fragmentos relevantes con puntuación de similitud",
+            "verificar si una decisión propuesta entra en conflicto con lo ya existente (ontología)",
         ),
         cannot=(
             "construir o modificar el grafo graphify → knowledge",

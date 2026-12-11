@@ -84,6 +84,7 @@ buscar si detecta el desajuste.
 | `run rag search` | `--query` (obligatorio) · `--top_k`, `--hybrid`, `--min_score`, `--file_type`, `--source`, `--max_per_source`, `--expand` |
 | `run rag status` | — |
 | `run rag evaluate` | `--top_k` |
+| `run rag check_conflict` | `--query` (obligatorio) · `--min_score` |
 
 ## Límites
 

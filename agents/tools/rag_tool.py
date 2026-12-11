@@ -978,6 +978,41 @@ class RagTool:
             r["context_lines"] = [trozos[desde]["line"], trozos[hasta - 1]["line"]]
 
     @staticmethod
+    @staticmethod
+    def check_conflict(root: Path, query: str, *, min_score: float = 0.5) -> list[dict]:
+        """
+        Verifica si una decisión va en conflicto con lo que ya existe en el índice.
+
+        Busca fragmentos relevantes y si hay solapamiento semántico alto, devuelve
+        los conflictos. Útil como capa de ontología: antes de escribir, consulta
+        si ya existe una decisión similar.
+
+        Retorna lista de conflictos (vacía = OK). Cada conflicto tiene:
+            source, line, text, similarity, match
+        """
+        index = _get_or_create_collection(root)
+        results = index.query(
+            query,
+            include_metadata=True,
+            include_distances=True,
+            n_results=5,
+        )
+        conflicts = []
+        if results["ids"] and results["distances"]:
+            for q_id, q_distance, q_metadata in zip(
+                results["ids"][0], results["distances"][0], results["metadatas"][0],
+            ):
+                similarity = 1.0 - q_distance if q_distance < 1.0 else 0.0
+                if similarity >= min_score:
+                    conflicts.append({
+                        "source": q_metadata.get("source", "desconocido"),
+                        "line": q_metadata.get("line", 0),
+                        "text": q_metadata.get("text", "")[:200],
+                        "similarity": similarity,
+                        "match": "vector",
+                    })
+        return conflicts
+
     def search(root: Path, query: str, top_k: int = 10, hybrid: bool = True,
                min_score: float = 0.0, *, file_type: str | None = None,
                source: str | None = None, max_per_source: int = 0,

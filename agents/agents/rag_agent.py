@@ -19,7 +19,8 @@ class RagAgent(BaseAgent):
     description = (
         "RAG local: indexa código, prompts, docs y vault del proyecto con "
         "ChromaDB. Busca en lenguaje natural fundiendo vector y BM25 léxico, y "
-        "también puede indexar URLs externas."
+        "también puede indexar URLs externas. Funciona como ontología: "
+        "verifica si una decisión propuesta entra en conflicto con lo ya existente."
     )
     capabilities = [
         "rag", "semantico", "semantic", "indexar", "index",
@@ -27,6 +28,7 @@ class RagAgent(BaseAgent):
         "indice semantico", "busca en la documentacion",
         "encuentra en la documentacion",
         "indexa",
+        "verifica conflicto", "conflicto decision", "ontologia",
     ]
 
     def action_aliases(self) -> dict:
@@ -36,6 +38,7 @@ class RagAgent(BaseAgent):
             "search": ["busca", "consulta", "encuentra", "pregunta"],
             "status": ["estado del indice", "info rag"],
             "evaluate": ["evalua la busqueda", "mide la recuperacion", "eval rag"],
+            "check_conflict": ["conflicto decision", "verifica conflicto", "ontologia"],
         }
 
     def actions(self) -> dict:
@@ -45,6 +48,7 @@ class RagAgent(BaseAgent):
             "search": self.search,
             "status": self.status,
             "evaluate": self.evaluate,
+            "check_conflict": self.check_conflict,
         }
 
     def index(self, *, rebuild: bool = False) -> AgentResult:
@@ -97,6 +101,36 @@ class RagAgent(BaseAgent):
             not errors or bool(indexed), self.name, "index_urls", msg,
             data={"indexed": indexed, "errors": errors},
             warnings=[f"{e['url']}: {e['error']}" for e in errors] if errors else [],
+        )
+
+    def check_conflict(self, *, query: str, min_score: float = 0.5, max_results: int = 5) -> AgentResult:
+        """
+        Verifica si una decisión propuesta va en conflicto con lo que ya existe
+        en el índice RAG. Es la capa de ontología: antes de escribir, consulta
+        si ya existe una decisión similar.
+
+        Retorna una lista de conflictos (vacía = OK para continuar).
+        """
+        if not RagTool.available():
+            return AgentResult(
+                False, self.name, "check_conflict",
+                "chromadb no está instalado. Ejecuta: uv sync --extra rag",
+            )
+        conflicts = RagTool.check_conflict(self.ctx.root, query, min_score=min_score)
+        if not conflicts:
+            return AgentResult(
+                True, self.name, "check_conflict",
+                "No se detectó conflicto — OK para continuar.",
+                data=[],
+            )
+        msg = f"{len(conflicts)} conflicto(s) detectado(s):\n"
+        for c in conflicts:
+            msg += f"  - {c['source']}:{c['line']} (sim={c['similarity']:.2f}) {c['text'][:120]}\n"
+        msg += "\nRevisa estos fragmentos antes de escribir. ¿Continuar de todos modos?"
+        return AgentResult(
+            True, self.name, "check_conflict",
+            msg,
+            data=conflicts,
         )
 
     def search(self, *, query: str, top_k: int = 10, hybrid: bool = True,
