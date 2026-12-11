@@ -165,3 +165,54 @@ def validate_json_quiet(path: Path) -> bool:
     """Version silenciosa: True/False."""
     ok, _ = validate_json(path)
     return ok
+
+
+def summary(path: Path) -> dict[str, Any]:
+    """
+    Devuelve un resumen del backlog: counts por estado, tareas in_progress y próxima tarea.
+
+    Retorna:
+        {"counts": {"pending": N, ...}, "in_progress": [...], "next": {"id", "title", "status"} | None}
+
+    Si el fichero no existe o no es válido, retorna {"error": mensaje}.
+    """
+    if not path.exists():
+        return {"error": f"No existe {path}"}
+
+    try:
+        datos = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        return {"error": str(exc)}
+
+    if not isinstance(datos, dict):
+        return {"error": "featureslist.json debe ser un objeto JSON"}
+
+    features = datos.get("features")
+    if not isinstance(features, list):
+        return {"error": '"features" debe ser una lista'}
+
+    VALID_STATUSES = ("pending", "spec_ready", "in_progress", "done", "blocked")
+    counts: dict[str, int] = {s: 0 for s in VALID_STATUSES}
+    for f in features:
+        if isinstance(f, dict):
+            s = f.get("status", "pending")
+            counts[s] = counts.get(s, 0) + 1
+
+    in_progress = [f["id"] for f in features if isinstance(f, dict) and f.get("status") == "in_progress"]
+
+    next_task = None
+    for f in features:
+        if not isinstance(f, dict):
+            continue
+        if f.get("status") == "in_progress":
+            next_task = {"id": f["id"], "title": f["title"], "status": f["status"]}
+            break
+        if next_task is None and f.get("status") == "pending":
+            next_task = {"id": f["id"], "title": f["title"], "status": f["status"]}
+
+    return {
+        "counts": counts,
+        "total": len(features),
+        "in_progress": in_progress,
+        "next": next_task,
+    }

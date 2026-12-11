@@ -134,91 +134,46 @@ fi
 section "Backlog"
 
 if [ -n "$PY" ] && [ -f "harness/featureslist.json" ]; then
-  BACKLOG_OUT="$("$PY" - <<'PYEOF'
-import json
-import sys
+  BACKLOG_OUT="$("$PY" -c '
+from agents.tools.feature_schema import validate_json, summary
+from pathlib import Path
 
-VALID_STATUS = ("pending", "spec_ready", "in_progress", "done", "blocked")
-REQUIRED = ("id", "title", "description", "acceptance_criteria", "status")
-
-try:
-    with open("harness/featureslist.json", encoding="utf-8") as fh:
-        doc = json.load(fh)
-except json.JSONDecodeError as exc:
-    print("fail\tJSON inválido: %s" % exc)
-    sys.exit(0)
-except OSError as exc:
-    print("fail\tno se pudo leer: %s" % exc)
-    sys.exit(0)
-
-features = doc.get("features") if isinstance(doc, dict) else None
-if not isinstance(features, list):
-    print("fail\tse esperaba un objeto con la clave 'features' (lista)")
-    sys.exit(0)
-
-problems = []
-seen = set()
-for i, feat in enumerate(features):
-    if not isinstance(feat, dict):
-        problems.append("feature #%d no es un objeto" % i)
-        continue
-    missing = [k for k in REQUIRED if k not in feat]
-    if missing:
-        problems.append("feature #%d sin campos: %s" % (i, ", ".join(missing)))
-        continue
-    fid = feat["id"]
-    if fid in seen:
-        problems.append("id duplicado: %s" % fid)
-    seen.add(fid)
-    if feat["status"] not in VALID_STATUS:
-        problems.append("%s: status '%s' no válido (%s)" % (fid, feat["status"], "|".join(VALID_STATUS)))
-    criteria = feat["acceptance_criteria"]
-    if not isinstance(criteria, list) or not criteria:
-        problems.append("%s: acceptance_criteria debe ser una lista no vacía" % fid)
-
-for feat in features:
-    if not isinstance(feat, dict):
-        continue
-    for dep in feat.get("depends_on", []):
-        if dep not in seen:
-            problems.append("%s: depends_on '%s' no existe en el backlog" % (feat.get("id"), dep))
-
-    touched = feat.get("touched_files")
-    if touched is not None and (not isinstance(touched, list) or not all(isinstance(f, str) and f for f in touched)):
-        problems.append("%s: touched_files debe ser una lista de rutas" % fid)
-
-for problem in problems:
-    print("fail\t%s" % problem)
-
-if problems:
-    sys.exit(0)
-
-counts = {status: 0 for status in VALID_STATUS}
-for feat in features:
-    counts[feat["status"]] += 1
-
-running = [f["id"] for f in features if f["status"] == "in_progress"]
-if len(running) > 1:
-    print("warn\t%d features en in_progress a la vez: %s" % (len(running), ", ".join(running)))
-
-reclamados = {}
-for feat in features:
-    for f in feat.get("touched_files", []):
-        reclamados.setdefault(f, []).append(feat["id"])
-for f, ids in reclamados.items():
-    if len(ids) > 1:
-        print("warn\t%s reclamado por varias features: %s" % (f, ", ".join(ids)))
-
-print("ok\t%d features · %d pending · %d in_progress · %d done · %d blocked" % (
-    len(features), counts["pending"], counts["in_progress"], counts["done"], counts["blocked"]))
-
-nxt = next((f for f in features if f["status"] == "in_progress"), None)
-nxt = nxt or next((f for f in features if f["status"] == "pending"), None)
-if nxt is None:
-    print("ok\tsin trabajo pendiente — backlog vacío")
+p = Path("harness/featureslist.json")
+ok, errs = validate_json(p)
+if not ok:
+    for e in errs:
+        print("fail\t%s" % e)
 else:
-    print("next\t%s — %s [%s]" % (nxt["id"], nxt["title"], nxt["status"]))
-PYEOF
+    s = summary(p)
+    c = s.get("counts", {})
+    print("ok\t%d features · %d pending · %d in_progress · %d done · %d blocked" % (
+        s.get("total", 0), c.get("pending", 0), c.get("in_progress", 0),
+        c.get("done", 0), c.get("blocked", 0)))
+
+    running = s.get("in_progress", [])
+    if len(running) > 1:
+        print("warn\t%d features en in_progress a la vez: %s" % (len(running), ", ".join(running)))
+
+    reclamados = {}
+    try:
+        import json
+        datos = json.loads(p.read_text(encoding="utf-8"))
+        for feat in datos.get("features", []):
+            if isinstance(feat, dict):
+                for f in feat.get("touched_files", []):
+                    reclamados.setdefault(f, []).append(feat["id"])
+        for f, ids in reclamados.items():
+            if len(ids) > 1:
+                print("warn\t%s reclamado por varias features: %s" % (f, ", ".join(ids)))
+    except Exception:
+        pass
+
+    nxt = s.get("next")
+    if nxt is None:
+        print("ok\tsin trabajo pendiente — backlog vacío")
+    else:
+        print("next\t%s — %s [%s]" % (nxt["id"], nxt["title"], nxt["status"]))
+'
 )"
   while IFS=$'\t' read -r status detail; do
     [ -z "$status" ] && continue
