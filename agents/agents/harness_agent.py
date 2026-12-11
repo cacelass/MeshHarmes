@@ -1070,21 +1070,22 @@ class HarnessAgent(BaseAgent):
         active = {fid for fid, f in features.items() if f.get("status") in ("in_progress", "blocked")}
         for fid, feat in features.items():
             deps = set(feat.get("depends_on", []) or [])
-            if deps and deps.issubset(done) and fid not in active:
+            if deps and deps.issubset(done) and fid not in active and fid not in done:
                 problems.append({
                     "type": "bloqueo_inecesario",
                     "feature": fid,
                     "detail": f"Todos sus {len(deps)} dependencias están en done pero está '{feat.get('status')}'",
                 })
 
-        # 4. Features huérfanas (sin depends_on y no son SCOPE/DESIGN)
+        # 4. Features huérfanas (sin depends_on y no son SCOPE/DESIGN/QA/BOOT/ONBOARD)
+        _framework_ids = {"SCOPE-001", "DESIGN-001", "QA-001", "BOOT-001", "BOOT-002", "BOOT-003", "ONBOARD-001", "ONBOARD-002"}
         for fid, feat in features.items():
-            if not feat.get("depends_on") and fid not in ("SCOPE-001", "DESIGN-001", "QA-001"):
+            if not feat.get("depends_on") and fid not in _framework_ids:
                 if feat.get("status") in ("pending", "blocked"):
                     problems.append({
                         "type": "huérfana",
                         "feature": fid,
-                        "detail": f"'{feat.get('title', '')}' no depende de nada y no es SCOPE/DESIGN/QA",
+                        "detail": f"'{feat.get('title', '')}' no depende de nada y no es feature de framework",
                     })
 
         if not problems:
