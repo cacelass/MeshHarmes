@@ -183,8 +183,6 @@ def _skills() -> list[dict]:
 
 
 HARNESS_AGENTS = ("lider", "implementer", "reviewer", "explorer")
-HARNESS_STATUS = ("pending", "in_progress", "done", "blocked")
-HARNESS_REQUIRED = ("id", "title", "description", "acceptance_criteria", "status")
 
 
 def _check_ficheros(root, check) -> None:
@@ -224,61 +222,47 @@ def _check_agentes(root, check) -> None:
               "protocolo documentado" if ok else "no documenta el protocolo del arnés")
 
 
-def _problemas_backlog(features: list) -> list[str]:
-    """Mismo contrato de esquema que valida ./init.sh."""
-    problemas: list[str] = []
-    ids: set[str] = set()
-    for i, feat in enumerate(features):
-        if not isinstance(feat, dict):
-            problemas.append(f"feature #{i} no es un objeto")
-            continue
-        faltan = [k for k in HARNESS_REQUIRED if k not in feat]
-        if faltan:
-            problemas.append(f"feature #{i} sin campos: {', '.join(faltan)}")
-            continue
-        if feat["id"] in ids:
-            problemas.append(f"id duplicado: {feat['id']}")
-        ids.add(feat["id"])
-        if feat["status"] not in HARNESS_STATUS:
-            problemas.append(f"{feat['id']}: status '{feat['status']}' no válido")
-        if not isinstance(feat["acceptance_criteria"], list) or not feat["acceptance_criteria"]:
-            problemas.append(f"{feat['id']}: acceptance_criteria vacío o no es lista")
+def _problemas_backlog(root) -> list[str]:
+    """Valida el backlog usando el schema Pydantic central + regla de 1 in_progress."""
+    from agents.tools.feature_schema import validate_json
 
-    for feat in features:
-        if isinstance(feat, dict):
-            for dep in feat.get("depends_on", []):
-                if dep not in ids:
-                    problemas.append(f"{feat.get('id')}: depends_on '{dep}' no existe")
+    errores = []
+    ok, schema_errores = validate_json(root / "harness/featureslist.json")
+    if not ok:
+        errores.extend(schema_errores)
 
-    abiertas = [f["id"] for f in features if isinstance(f, dict) and f.get("status") == "in_progress"]
-    if len(abiertas) > 1:
-        problemas.append(f"{len(abiertas)} features in_progress a la vez: {', '.join(abiertas)}")
-    return problemas
+    # Regla metodológica: máximo 1 in_progress a la vez
+    try:
+        doc = json.loads((root / "harness/featureslist.json").read_text(encoding="utf-8"))
+        if isinstance(doc, dict):
+            abiertas = [f["id"] for f in doc.get("features", [])
+                        if isinstance(f, dict) and f.get("status") == "in_progress"]
+            if len(abiertas) > 1:
+                errores.append(
+                    f"{len(abiertas)} features in_progress a la vez: {', '.join(abiertas)}"
+                )
+    except Exception:  # noqa: BLE001
+        pass  # ya capturado por el schema o falta de fichero
+
+    return errores
 
 
 def _check_backlog(root, check) -> None:
-    """harness/featureslist.json: existe, es JSON y cumple el esquema."""
+    """harness/featureslist.json: valida con el schema Pydantic central."""
+    from agents.tools.feature_schema import validate_json
+
     backlog = root / "harness/featureslist.json"
-    if not backlog.is_file():
-        check("harness/featureslist.json", False, "FALTA el backlog")
-        return
-    try:
-        doc = json.loads(backlog.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
-        check("harness/featureslist.json", False, f"JSON inválido: {exc}")
-        return
-
-    features = doc.get("features") if isinstance(doc, dict) else None
-    if not isinstance(features, list) or not features:
-        check("harness/featureslist.json", False, "falta la clave 'features' con una lista no vacía")
-        return
-
-    problemas = _problemas_backlog(features)
-    if problemas:
-        for problema in problemas:
-            check("harness/featureslist.json", False, problema)
+    ok, errores = validate_json(backlog)
+    if not ok:
+        for err in errores:
+            check("harness/featureslist.json", False, err)
     else:
-        check("harness/featureslist.json", True, f"{len(features)} features, esquema válido")
+        try:
+            doc = json.loads(backlog.read_text(encoding="utf-8"))
+            count = len(doc.get("features", [])) if isinstance(doc, dict) else "?"
+        except Exception:  # noqa: BLE001
+            count = "?"
+        check("harness/featureslist.json", True, f"{count} features, schema Pydantic válido")
 
 
 def _harness() -> list[dict]:
