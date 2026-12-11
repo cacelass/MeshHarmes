@@ -54,7 +54,13 @@ Se creó `agents/tools/feature_schema.py` con modelos Pydantic para validar
 `featureslist.json`:
 - `Feature` — campos requeridos, status válido, patrón de id, integridad
 - `FeaturesList` — unicidad de IDs, integridad referencial
-- `validate_json(path)` → `(ok, errores)` reutilizable
+- `validate_json(path)` → `(ok, errores)` reutilizable por init.sh y evals
+- `summary(path)` → resumen con counts, in_progress y próxima tarea
+- `validate_json_quiet(path)` → `True/False`
+
+57 tests en `test_feature_schema.py` cubren todas las reglas del schema:
+formato de id, 5 estados de ticket, consistencia de status, unicidad,
+referencial, parseo JSON, errores, y integración con el proyecto real.
 
 Antes había 3 validadores duplicados (init.sh, evals/runner.py,
 harness_agent.py). Ahora existe uno solo centralizado.
@@ -62,16 +68,12 @@ harness_agent.py). Ahora existe uno solo centralizado.
 ### Limitaciones
 - Pydantic está en uv.lock pero no en pyproject.toml (dependencia transitiva
   o no declarada). Conviene añadirlo como dependencia explícita.
-- La integración con init.sh no está hecha aún (init.sh sigue usando su
-  validación inline).
 
 ## Próximos pasos sugeridos
 
-1. **Conectar Pydantic con init.sh** — que la puerta use `feature_schema.validate_json()`
-   en vez del validador inline.
+1. ~~**Conectar Pydantic con init.sh**~~ — ✅ hecho en commit `8afd0bb`
 2. **Llamar `check_conflict` automáticamente** — antes de marcar una feature
    `in_progress`, que el líder consulte si hay conflictos semánticos.
 3. **Ejecutar `validate_graph` en `harness add`** — detectar ciclos y referencias
    rotas inmediatamente al añadir una feature.
-4. **Tests unitarios para feature_schema** — cubriendo las brechas identificadas
-   por el explorer.
+4. ~~**Tests unitarios para feature_schema**~~ — ✅ hecho: 57 tests en verde
