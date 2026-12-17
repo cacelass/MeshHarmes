@@ -356,6 +356,24 @@ class TestIndexIntegration:
     def test_search_empty_index(self, tmp_path):
         assert RagTool.search(tmp_path, "test query") == []
 
+    def test_check_conflict_vacio_sin_indice(self, tmp_path):
+        assert RagTool.check_conflict(tmp_path, "cualquier consulta") == []
+
+    def test_check_conflict_encuentra_solapamiento(self, tmp_path):
+        (tmp_path / "README.md").write_text(
+            "# Puerta de permisos\n\nLas acciones destructivas piden confirmación explícita."
+        )
+        RagTool.index_project(tmp_path)
+        conflicts = RagTool.check_conflict(tmp_path, "acción destructiva con confirmación", min_score=0.0)
+        assert conflicts
+        assert conflicts[0]["source"] == "README.md"
+        assert conflicts[0]["similarity"] >= 0.0
+
+    def test_check_conflict_respeta_min_score(self, tmp_path):
+        (tmp_path / "README.md").write_text("# Test\n\nContenido sobre embeddings y vectores.")
+        RagTool.index_project(tmp_path)
+        assert RagTool.check_conflict(tmp_path, "contenido embeddings", min_score=1.01) == []
+
     def test_index_then_search(self, tmp_path):
         (tmp_path / "README.md").write_text("# Test Project\n\nThis is a test project for RAG.")
         result = RagTool.index_project(tmp_path)

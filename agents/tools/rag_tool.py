@@ -995,27 +995,28 @@ class RagTool:
         Retorna lista de conflictos (vacía = OK). Cada conflicto tiene:
             source, line, text, similarity, match
         """
-        index = _get_or_create_collection(root)
-        results = index.query(
-            query,
-            include_metadata=True,
-            include_distances=True,
-            n_results=max_results,
+        collection, aviso = RagTool._abrir(root)
+        if collection is None or aviso or collection.count() == 0:
+            return []
+        consulta = collection.query(
+            query_texts=[query],
+            n_results=min(max_results, collection.count()),
         )
         conflicts = []
-        if results["ids"] and results["distances"]:
-            for q_id, q_distance, q_metadata in zip(
-                results["ids"][0], results["distances"][0], results["metadatas"][0],
-            ):
-                similarity = 1.0 - q_distance if q_distance < 1.0 else 0.0
-                if similarity >= min_score:
-                    conflicts.append({
-                        "source": q_metadata.get("source", "desconocido"),
-                        "line": q_metadata.get("line", 0),
-                        "text": q_metadata.get("text", "")[:200],
-                        "similarity": similarity,
-                        "match": "vector",
-                    })
+        metas = consulta.get("metadatas") or [[]]
+        dists = consulta.get("distances") or [[]]
+        docs = consulta.get("documents") or [[]]
+        for meta, dist, doc in zip(metas[0], dists[0], docs[0], strict=False):
+            similarity = round(1 - dist, 4) if dist < 1.0 else 0.0
+            if similarity >= min_score:
+                meta = meta or {}
+                conflicts.append({
+                    "source": meta.get("source", "desconocido"),
+                    "line": meta.get("line", 0),
+                    "text": (doc or "")[:200],
+                    "similarity": similarity,
+                    "match": "vector",
+                })
         return conflicts
 
     def search(root: Path, query: str, top_k: int = 10, hybrid: bool = True,
