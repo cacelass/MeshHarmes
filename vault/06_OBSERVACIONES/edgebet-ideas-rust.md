@@ -18,7 +18,19 @@ explicable antes de devolverlos:
 
 `rerank` no cambia el conjunto recuperado (recall), solo el orden (MRR y
 precisión@k). En MeshHarmes se portó tal cual (`agents/tools/rag_rerank.py`,
-10 tests) y se conectó como opt-in: `rag search --query "..." --rerank`.
+10 tests) y se conectó a `rag search`, activo por defecto.
+
+**Medido contra el golden set del proyecto** (12 consultas, top_k=5):
+
+| Métrica (híbrido) | Sin rerank | Con rerank | Δ |
+|-------------------|-----------|------------|---|
+| hit_rate | 0.667 | 0.75 | +0.083 |
+| recall@5 | 0.528 | 0.569 | +0.041 |
+| MRR | 0.353 | 0.465 | +0.112 |
+
+Mejora consistente en las tres métricas (y también en solo-vector), a un
+coste de ~4 ms sobre una búsqueda de ~485 ms. Por eso es el comportamiento
+por defecto: `--rerank false` lo desactiva.
 
 ### 2. Acciones del harness expuestas
 

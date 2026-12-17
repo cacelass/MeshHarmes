@@ -32,7 +32,7 @@ uv run python -m agents run rag search --query "cómo se cierra una feature?"
 uv run python -m agents run rag search --query "parámetros del GradientBoosting" --top_k 5
 uv run python -m agents run rag search --query "permisos" --min_score 0.35   # filtra ruido
 uv run python -m agents run rag search --query "permisos" --hybrid false    # solo vector
-uv run python -m agents run rag search --query "drift de features" --rerank   # reordena por relevancia léxica
+uv run python -m agents run rag search --query "drift de features" --rerank false   # sin reordenar
 ```
 
 Cada resultado trae `score` (similitud coseno) y `match` (`vector` o `lexico`,

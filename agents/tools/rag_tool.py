@@ -1022,7 +1022,7 @@ class RagTool:
     def search(root: Path, query: str, top_k: int = 10, hybrid: bool = True,
                min_score: float = 0.0, *, file_type: str | None = None,
                source: str | None = None, max_per_source: int = 0,
-               expand: int = 0, rerank: bool = False) -> list[dict[str, Any]]:
+               expand: int = 0, rerank: bool = True) -> list[dict[str, Any]]:
         """
         Búsqueda híbrida (vectorial + BM25 léxico fundidos con RRF).
 
@@ -1052,7 +1052,8 @@ class RagTool:
             Reordena el pool recuperado por relevancia léxica explicable
             (cobertura IDF, frase exacta, proximidad) de `agents.tools.rag_rerank`.
             No cambia el recall, solo el orden: se pide un pool mayor y se corta
-            después.
+            después. Activo por defecto — medido contra el golden set mejora
+            hit_rate, recall y MRR a un coste de ~4 ms. `False` lo desactiva.
 
         En cada resultado, `score` es lo que **ordena** (RRF si es híbrido,
         coseno si no) y `similarity` es el coseno, o `None` si no se pudo
