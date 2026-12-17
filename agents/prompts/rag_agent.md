@@ -32,6 +32,7 @@ uv run python -m agents run rag search --query "cómo se cierra una feature?"
 uv run python -m agents run rag search --query "parámetros del GradientBoosting" --top_k 5
 uv run python -m agents run rag search --query "permisos" --min_score 0.35   # filtra ruido
 uv run python -m agents run rag search --query "permisos" --hybrid false    # solo vector
+uv run python -m agents run rag search --query "drift de features" --rerank   # reordena por relevancia léxica
 ```
 
 Cada resultado trae `score` (similitud coseno) y `match` (`vector` o `lexico`,
@@ -81,14 +82,14 @@ buscar si detecta el desajuste.
 |--------|------------|
 | `run rag index` | `--rebuild` |
 | `run rag index_urls` | `--urls` (obligatorio) |
-| `run rag search` | `--query` (obligatorio) · `--top_k`, `--hybrid`, `--min_score`, `--file_type`, `--source`, `--max_per_source`, `--expand` |
+| `run rag search` | `--query` (obligatorio) · `--top_k`, `--hybrid`, `--min_score`, `--file_type`, `--source`, `--max_per_source`, `--expand`, `--rerank` |
 | `run rag status` | — |
 | `run rag evaluate` | `--top_k` |
-| `run rag check_conflict` | `--query` (obligatorio) · `--min_score` |
+| `run rag check_conflict` | `--query` (obligatorio) · `--min_score`, `--max_results` |
 
 ## Límites
 
-**Rol.** RAG local: indexa código, prompts, docs, vault, la memoria del arnés y URLs externas; busca en lenguaje natural fundiendo similitud vectorial (ChromaDB) con BM25 léxico.
+**Rol.** RAG local: indexa código, prompts, docs, vault, la memoria del arnés y URLs externas; busca en lenguaje natural fundiendo similitud vectorial (ChromaDB) con BM25 léxico. Funciona como ontología del arnés: verifica si una decisión propuesta entra en conflicto con lo ya indexado.
 
 **No hace:**
 - construir o modificar el grafo graphify → knowledge

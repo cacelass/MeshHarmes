@@ -1021,7 +1021,7 @@ class RagTool:
     def search(root: Path, query: str, top_k: int = 10, hybrid: bool = True,
                min_score: float = 0.0, *, file_type: str | None = None,
                source: str | None = None, max_per_source: int = 0,
-               expand: int = 0) -> list[dict[str, Any]]:
+               expand: int = 0, rerank: bool = False) -> list[dict[str, Any]]:
         """
         Búsqueda híbrida (vectorial + BM25 léxico fundidos con RRF).
 
@@ -1047,6 +1047,11 @@ class RagTool:
             se lo coma entero un solo módulo largo.
         expand : int
             Nº de chunks vecinos a cada lado que se devuelven en `context`.
+        rerank : bool
+            Reordena el pool recuperado por relevancia léxica explicable
+            (cobertura IDF, frase exacta, proximidad) de `agents.tools.rag_rerank`.
+            No cambia el recall, solo el orden: se pide un pool mayor y se corta
+            después.
 
         En cada resultado, `score` es lo que **ordena** (RRF si es híbrido,
         coseno si no) y `similarity` es el coseno, o `None` si no se pudo
@@ -1118,6 +1123,9 @@ class RagTool:
         salida: list[dict[str, Any]] = []
         por_fuente: Counter = Counter()
         en_vector = set(orden_vectorial)
+        # Con rerank se corta más tarde: reordenar exige candidatos de más,
+        # porque el reranker no puede subir lo que el corte ya descartó.
+        limite = max(top_k * 2, top_k) if rerank else top_k
         for cid in candidatos:
             similitud = similitudes.get(cid)
             if min_score and (similitud is None or similitud < min_score):
@@ -1146,8 +1154,13 @@ class RagTool:
                     else "lexico" if cid in en_lexico else "vector"
                 ),
             })
-            if len(salida) >= top_k:
+            if len(salida) >= limite:
                 break
+
+        if rerank and len(salida) > 1:
+            from agents.tools.rag_rerank import rerank as _rerank_candidates
+
+            salida = _rerank_candidates(query, salida, top_k=top_k)
 
         if expand > 0 and salida:
             RagTool._expandir(collection, salida, expand)

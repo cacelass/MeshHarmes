@@ -208,6 +208,7 @@ CONTRACTS: dict[str, Contract] = {
             "indexar URLs externas (documentación de librerías, tutoriales)",
             "buscar en el índice con consultas en lenguaje natural",
             "devolver fragmentos relevantes con puntuación de similitud",
+            "reordenar los resultados por relevancia léxica explicable (--rerank: cobertura IDF, frase exacta, proximidad)",
             "verificar si una decisión propuesta entra en conflicto con lo ya existente (ontología)",
         ),
         cannot=(

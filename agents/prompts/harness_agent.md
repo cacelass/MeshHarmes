@@ -68,11 +68,16 @@ Ver el ciclo completo: `skill harness_workflow`.
 | `run harness status` | — |
 | `run harness next` | — |
 | `run harness start` | `--id`, `--owner` |
+| `run harness claim` | `--id`, `--files` |
+| `run harness release` | `--id` |
+| `run harness write_feature` | `--id`, `--content` |
+| `run harness approve` | `--id`, `--owner` |
 | `run harness finish` | `--id`, `--evidence`, `--changes`, `--decisions`, `--pending` |
 | `run harness block` | `--id`, `--reason` |
 | `run harness record` | `--agent`, `--id`, `--content`, `--verdict`, `--certainty`, `--packet` |
 | `run harness gate` | `--quick` |
 | `run harness add` | `--id`, `--title`, `--description`, `--criteria`, `--depends_on` |
+| `run harness validate_graph` | — |
 
 ## Límites
 

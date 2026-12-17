@@ -138,11 +138,12 @@ class RagAgent(BaseAgent):
     def search(self, *, query: str, top_k: int = 10, hybrid: bool = True,
                min_score: float = 0.0, file_type: str | None = None,
                source: str | None = None, max_per_source: int = 0,
-               expand: int = 0) -> AgentResult:
+               expand: int = 0, rerank: bool = False) -> AgentResult:
         """
         `file_type` acota a code/doc/prompt/vault/harness/url, `source` a un
-        prefijo de ruta, `max_per_source` reparte el top_k entre ficheros y
-        `expand` devuelve los chunks vecinos en `context`.
+        prefijo de ruta, `max_per_source` reparte el top_k entre ficheros,
+        `expand` devuelve los chunks vecinos en `context` y `rerank` reordena
+        el pool por relevancia léxica explicable.
         """
         if not RagTool.available():
             return AgentResult(
@@ -152,7 +153,7 @@ class RagAgent(BaseAgent):
         results = RagTool.search(
             self.ctx.root, query, top_k=top_k, hybrid=hybrid, min_score=min_score,
             file_type=file_type, source=source, max_per_source=max_per_source,
-            expand=expand,
+            expand=expand, rerank=rerank,
         )
         if not results:
             return AgentResult(
